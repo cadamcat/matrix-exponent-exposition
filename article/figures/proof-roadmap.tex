@@ -1,0 +1,23 @@
+\begin{tikzpicture}[
+  node distance=5mm and 6mm,
+  proof step/.style={draw=inkblue!60,rounded corners=2pt,align=center,
+    text width=32mm,minimum height=8mm,inner sep=2pt,font=\small},
+  proof arrow/.style={-{Stealth[length=2mm]},draw=inkblue!85}]
+  \node[proof step] (saving) {$\omega_k<9/4$};
+  \node[proof step,right=of saving] (sync) {Synchronization};
+  \node[proof step,right=of sync] (sphere) {Sphere prices};
+  \node[proof step,below=of sphere] (sort) {Incidence and\\ sorting with $p<2$};
+  \node[proof step,below=of sync] (combine) {Compression};
+  \node[proof step,above right=4mm and 6mm of sphere] (concentration) {Arity concentration};
+  \node[proof step,below right=4mm and 6mm of sphere] (lookup) {Batched lookup};
+  \node[proof step,below=of saving] (contradiction) {Contradiction with\\ list distinctness};
+  \draw[proof arrow] (saving) -- (sync);
+  \draw[proof arrow] (sync) -- (sphere);
+  \draw[proof arrow] (sphere.east) -- (concentration.west);
+  \draw[proof arrow] (sphere) -- (sort);
+  \draw[proof arrow] (sort.east) -- (lookup.west);
+  \coordinate[below=3mm of lookup] (join);
+  \draw[proof arrow] (concentration.east) -- ++(3mm,0) |- (join);
+  \draw[proof arrow] (lookup.south) -- (join) -| (combine.south);
+  \draw[proof arrow] (combine) -- (contradiction);
+\end{tikzpicture}

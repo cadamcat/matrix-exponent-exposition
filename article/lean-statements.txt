@@ -1,0 +1,13 @@
+theorem square_exponent (F : Type*) [Field F] : formalOmega F 1 1 1 = (9 : ℝ) / 4
+
+theorem dual_exponent (F : Type*) [Field F] : formalAlpha F = (1 : ℝ) / 2
+
+theorem rectangular_exponent (F : Type*) [Field F] (a b c : ℝ) :
+    formalOmega F a b c =
+      let A := max a 0
+      let B := max b 0
+      let C := max c 0
+      let x := max A (max B C)
+      let z := min A (min B C)
+      let y := A + B + C - x - z
+      x + y + (max ((x + y) * z - x * y) 0) ^ 2 / (4 * x * y * z)

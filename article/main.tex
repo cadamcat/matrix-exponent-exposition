@@ -1,0 +1,914 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=22mm]{geometry}
+\usepackage{fontspec}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,array}
+\usepackage{fvextra}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage{float}
+\usepackage[sort&compress,numbers]{natbib}
+\usepackage{xcolor}
+\definecolor{inkblue}{HTML}{234A61}
+\usepackage[colorlinks,linkcolor=inkblue,citecolor=inkblue,urlcolor=inkblue]{hyperref}
+\setmainfont{texgyrepagella}[Extension=.otf,UprightFont=*-regular,
+  ItalicFont=*-italic,BoldFont=*-bold,BoldItalicFont=*-bolditalic]
+\setmonofont{Menlo}[Scale=MatchLowercase]
+\urlstyle{same}
+\setlength{\parskip}{3pt plus 1pt}
+\setlength{\parindent}{1.2em}
+\setlength{\emergencystretch}{2em}
+\newcommand{\classical}{\textit{Classical.}\enspace}
+\newcommand{\leansource}{\textit{Proved in the Lean source.}\enspace}
+\newcommand{\paperclaim}{\textit{Paper claim.}\enspace}
+\newcommand{\interpretation}{\textit{Interpretation.}\enspace}
+\providecommand{\sourcepath}[1]{}
+\newcommand{\mainpaper}[1]{\cite[#1]{openai-square}}
+\newcommand{\geompaper}[1]{\cite[#1]{openai-geometry}}
+\newcommand{\complexpaper}[1]{\cite[#1]{openai-complex}}
+\newcommand{\staggerpaper}[1]{\cite[#1]{openai-staggered}}
+\newcommand{\leanroot}{https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/}
+\newcommand{\leansrc}[3]{\href{\leanroot#1\#L#2}{\nolinkurl{#3}}}
+\newcommand{\leandoc}[3]{\href{\leanroot#1\#L#2}{#3}}
+\newcommand{\R}{\mathbb R}
+\newcommand{\C}{\mathbb C}
+\newcommand{\Fp}{\mathbb F_p}
+\newcommand{\wformal}{\omega_F^{\mathrm{df}}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\title{The reported \texorpdfstring{\(9/4\)}{9/4} exponent for matrix multiplication\\[3pt]
+  \large The proof argument and its Lean formalization}
+\author{Yao Xu}
+\date{Version 1.0, 14 December 2026}
+
+\begin{document}
+\maketitle
+
+\section{How far can matrix multiplication be sped up?}
+
+\classical To multiply two \(n\)-by-\(n\) matrices by the schoolbook
+method, compute each of the \(n^2\) entries by taking a dot product of
+length \(n\). That takes on the order of \(n^3\) arithmetic operations.
+Can the dot products share enough work that the exponent drops all the way
+to two? In 1969 Strassen showed how to multiply two-by-two matrices using
+seven products in place of eight. Repeating his trick on blocks brings the
+exponent below three, to at most \(\log_2 7\). The question of the best
+possible exponent matters for operations such as inversion and solving
+linear systems, which can use fast matrix multiplication as a subroutine.
+\cite{strassen1969,bcs}
+
+\paperclaim OpenAI's November preprint gives the value \(9/4=2.25\) over
+every field. Its upper bound permits algorithms with exponent
+\(2.25+\varepsilon\) for arbitrarily small positive \(\varepsilon\).
+Its lower bound rules out saving any fixed power below \(2.25\). This
+answers the conjecture \(\omega=2\) in the negative if the reported
+result stands. The cost is a count of field operations and makes no
+prediction of runtime at practical matrix sizes.
+\mainpaper{Theorem 1.1 and \S1, p.~1}
+\cite[Statement and status]{mathdb}
+
+\interpretation The sources available for this exposition give no record of
+independent refereeing. We have not yet rebuilt the Lean formalization
+ourselves. The label \emph{Proved in the Lean source} identifies proof bodies
+and their dependencies read in the pinned checkout.
+\cite[Status]{mathdb} \cite[Scope]{openai-lean}
+
+\subsection{The upper-bound race and the lower-bound barrier}
+
+\classical The laser method starts with a tensor whose powers are cheap
+to compute. By setting variables to zero and selecting compatible blocks,
+one extracts many independent matrix products. Schönhage's asymptotic
+sum inequality converts their joint cost into an upper bound on the
+exponent. Coppersmith and Winograd used arithmetic-progression arguments
+to organize the extraction and achieved \(\omega<2.376\). Le Gall obtained
+\(\omega<2.372864\) by exploiting larger powers. Alman and Vassilevska
+Williams refined the accounting of the extraction, and later asymmetric
+methods brought the published bound below \(2.371339\).
+\cite{schonhage,strassen-laser,cw,legall,refined-laser,more-asymmetry}
+
+\paperclaim The supplied September preprints show two directions at that
+stage of the upper-bound race. Staggered extraction pools the supply of
+disjoint outputs across different levels of the laser construction and
+reports \(\omega_F<2.371054887\) for every field. The other preprint adds an
+auxiliary tensor to separate shared labels and reports \(\omega<2.258\)
+over \(\C\), alongside improvements for the dual and rectangular exponents.
+Those exponents measure what happens when the three dimensions grow at
+different rates, including how large an inner dimension a product can have
+while still costing essentially \(n^2\) operations.
+\staggerpaper{Theorem 1.1 and \S1.1, pp.~2--3}
+\complexpaper{\S1.1 and Theorem 1.1, pp.~3--4}
+
+\classical Lower bounds on particular algorithmic methods, such as
+barriers for laser analyses of Coppersmith--Winograd powers, leave open
+the cost of general arithmetic programs. The basic quadratic lower bound
+counts the distinct degree-two output polynomials. A stronger constant
+multiple of \(n^2\) in a tensor-rank lower bound still gives only an
+exponent of two after taking roots along tensor powers. For example,
+the geometric border-rank bound of Landsberg and Michałek over \(\C\)
+is \(2n^2-\log_2 n-1\). A lower bound of order
+\(n^{2.25}\) would impose a fundamentally different restriction on
+exponent-saving algorithms.
+\cite{ambainis-laser,limits,landsberg-michalek}
+\mainpaper{\S1.5, p.~5}
+
+\section{The statements and the arithmetic model}
+\label{sec:statements}
+
+\interpretation MathDB problem 346080 fixes the field to \(\C\) and asks for a
+proof of the conjecture \(\omega=2\). For each \(n\), its arithmetic program
+takes the \(2n^2\) entries of matrices \(A,B\) as inputs, can load arbitrary
+complex constants, and can apply \(+,-,\times\) to earlier registers. It
+counts one operation for each arithmetic register. Each output entry must
+appear in a register that gives the correct value for every input. With
+\(M(n)\) the minimum cost, the statement is
+\[
+  \omega=\inf\{\tau\in\R\mid M(n)=O(n^\tau)\},
+  \qquad \text{conjecturally }\omega=2.
+\]
+Equivalently, the conjecture asks for cost at most
+\(C_\varepsilon n^{2+\varepsilon}\) for every \(\varepsilon>0\)
+and all \(n\ge 1\). \cite[Statement]{mathdb}
+
+\paperclaim Theorem 1.1 of the November paper asserts \(\omega_F=9/4\) for
+every field \(F\). Its model also allows division by a nonzero rational
+function. Inputs are independent variables and correctness is an identity of
+rational functions over \(F\). Corollary 1.2 separately gives a finite-size
+statement. For \(n\ge 2\), the geometric border rank is at least \(n^{9/4}\),
+the asymptotic rank is \(n^{9/4}\), and every formal circuit requires at least
+\(\lceil n^{9/4}/2\rceil\) nonscalar multiplications or divisions.
+\mainpaper{Theorem 1.1 and Corollary 1.2, pp.~1--2}
+
+\interpretation The statement file is \href{\leanroot ComparatorChallenges/MatrixExponent.lean\#L87}{\nolinkurl{ComparatorChallenges.MatrixExponent}}.
+It defines correctness as a polynomial identity and leaves the target
+proofs as placeholders for comparison with the solution.
+The wire weights \((a,b,c)\) prescribe the product
+\[
+   \lceil N^c\rceil\times\lceil N^a\rceil
+       \quad\text{by}\quad
+   \lceil N^a\rceil\times\lceil N^b\rceil.
+\]
+Write \(\wformal(a,b,c)\) for \texttt{formalOmega}. It is the infimum
+of \(\tau\) such that, for every \(\varepsilon>0\), some constant \(C>0\)
+depending on \(\varepsilon\) bounds the cost by \(CN^{\tau+\varepsilon}\)
+for all integers \(N\ge1\).
+The dual exponent is the supremum of \(t\in[0,1]\) with
+\(\wformal(1,1,t)=2\).
+\leansrc{ComparatorChallenges/MatrixExponent.lean}{87-L89}{FormalCorrect},
+\leansrc{ComparatorChallenges/MatrixExponent.lean}{97-L100}{FormalAdmissibleExponent},
+\leansrc{ComparatorChallenges/MatrixExponent.lean}{111-L115}{formalAlpha}.
+
+\interpretation Over \(\C\), two polynomials agree on every input exactly
+when they are equal as polynomials. Over a finite field, formal correctness is
+a stronger requirement than agreement on all ground-field inputs. For example,
+\(X^q-X\) vanishes on the \(q\)-element field. At square sizes rounding is
+trivial. Finite initial sizes can be absorbed into the constant, and allowing
+arbitrarily small positive slack in the power leaves the infimum unchanged.
+If the reported result stands, specializing the square statement to
+\(F=\C\) refutes the MathDB conjecture.
+\cite[Statement and status]{mathdb}
+\leansrc{ComparatorChallenges/MatrixExponent.lean}{103-L104}{formalOmega}.
+
+\interpretation The following theorem headers are extracted from the solution
+module \href{\leanroot OAI/LinearAlgebra/SpectralBooks/ExactExponent.lean\#L10}{\nolinkurl{OAI.LinearAlgebra.SpectralBooks.ExactExponent}}.
+They match the three headers selected in the challenge configuration.
+\leansrc{OAI/LinearAlgebra/SpectralBooks/ExactExponent.lean}{11-L12}{square_exponent},
+\leansrc{OAI/LinearAlgebra/SpectralBooks/ExactExponent.lean}{15-L27}{dual_exponent},
+\leansrc{OAI/LinearAlgebra/SpectralBooks/ExactExponent.lean}{50-L61}{rectangular_exponent}.
+
+\begin{quote}
+\begin{minipage}{\linewidth}
+\VerbatimInput[fontsize=\small]{lean-statements.txt}
+\end{minipage}
+\end{quote}
+
+\begingroup
+\small
+\renewcommand{\arraystretch}{1.2}
+\noindent\begin{tabularx}{\linewidth}{@{}P{0.21\linewidth}YY@{}}
+\toprule
+Source & Statement and hypotheses & Correspondence \\
+\midrule
+MathDB 346080
+  & \interpretation Pointwise correctness over \(\C\), using \(+,-,\times\).
+    Conjecture \(\omega=2\). \cite[Statement]{mathdb}
+  & \interpretation The pointwise-to-polynomial bridge over \(\C\) is the
+    argument above. The reported value would refute the conjecture. \\
+November paper
+  & \paperclaim Rational identities with division, over every field.
+    \(\omega_F=9/4\). Its dual uses a floored inner dimension with
+    weight in \([0,\infty)\). \mainpaper{Theorem 1.1 and Corollary 1.3,
+    pp.~1--2}
+  & \interpretation The square values agree via the Lean model translation.
+    Both MathDB and the paper use a big-\(O\) infimum. Lean uses
+    \(+\varepsilon\) slack in admissibility, giving the same infimum. \\
+Lean solution
+  & \leansource Division-free polynomial identities over every field.
+    The exact dual uses a ceiling on an outer dimension, with weight in
+    \([0,1]\). \leansrc{OAI/LinearAlgebra/SpectralBooks/ExactExponent.lean}{15-L27}{dual_exponent}.
+  & \interpretation The exact dual strengthens the paper's interval.
+    The three headers concern circuit exponents. The corollaries'
+    fixed-size rank bounds and circuit gate bound have separate statements.
+    The rounding comparison is explained in \S\ref{sec:rectangles}. \\
+\bottomrule
+\end{tabularx}
+\endgroup
+
+\leansource The square translation is explicit in the solution.
+\leansrc{OAI/LinearAlgebra/SpectralBooks/SquareRankModel.lean}{43-L52}{formalOmega_square_eq_omega}
+equates the polynomial-program exponent with the rational-circuit exponent
+by comparing both with square tensor ranks. A second translation,
+\leansrc{OAI/LinearAlgebra/SpectralBooks/RectangularCircuitModel.lean}{126-L143}{formalOmega_eq_integral},
+reorders the weights and changes representation from registers to a set of
+available polynomials while preserving arithmetic cost. The rational
+circuit exponent in Lean also uses positive slack.
+\leansrc{OAI/LinearAlgebra/MatrixExponent/RationalCircuits.lean}{40-L44}{Admissible}.
+
+\section{The lower bound in outline}
+\label{sec:overview}
+
+\classical As a bilinear map, matrix multiplication is represented by
+\[
+  T_n=\sum_{i,j,k=1}^n e_{ij}\otimes e_{jk}\otimes e_{ki}.
+\]
+The third factor uses the trace pairing
+\(\operatorname{tr}(ABC)=\sum_{i,k}(AB)_{ik}C_{ki}\), which explains
+the index order \(ki\). A decomposition into \(r\) simple
+tensors gives \(r\) products of linear forms, one in the left input and one
+in the right input per term, followed by linear recombination. Taking the
+\(j\)-th tensor power and grouping corresponding factors gives
+\(T_{n^j}\). Applying the fixed linear maps one tensor coordinate at a time
+and padding sizes gives \(\omega_F\le \log_n r\) when the rank witness is
+over \(F\) and \(n\ge2\). \cite{bcs}
+\mainpaper{\S1.1, p.~2}
+\mainpaper{Lemma 2.5, p.~9}
+
+\classical Asymptotic rank is
+\(\lim_{j\to\infty} R_F(T^{\otimes j})^{1/j}\), where \(R_F\) is
+ordinary tensor rank over \(F\). The limit exists by submultiplicativity.
+Geometric border rank is the least \(r\) such that \(T\), after scalar
+extension to the algebraic closure, lies in the Zariski closure of the
+tensors of rank at most \(r\). \cite{bcs,strassen-spectrum}
+\mainpaper{\S1.1, p.~2}
+\mainpaper{\S2.4, pp.~9--10}
+
+\paperclaim The lower-bound proof begins with a hypothetical fixed power saving below
+\(9/4\). It extracts a rank witness at one sufficiently large size \(s\),
+with fewer than \(s^{9/4}\) terms. The extraction keeps the coefficient of
+\(uv\) after substituting \(A+uX,B+vY\), with \(u^2=v^2=0\), at a
+regular point over \(\overline F\). Each wire has the expansion
+\(f=f_{00}+uf_{10}+vf_{01}+uvf_{11}\). At a product \(f=ab\),
+\[
+ f_{11}=a_{00}b_{11}+a_{11}b_{00}+a_{10}b_{01}+a_{01}b_{10}.
+\]
+The first two terms are scalar multiples of earlier mixed coefficients.
+The last two add products of an \(X\)-linear and a \(Y\)-linear form.
+At a quotient, solving \(bf=a\) for \(f_{11}\) gives the same bound
+since the expansion point has \(b_{00}\ne0\). The output mixed
+coefficient is \(XY\), so the coefficient extraction gives a rank
+witness over \(\overline F\).
+\mainpaper{Lemma 2.4, pp.~8--9}
+
+\paperclaim The rank witness generates a finitely generated
+\(\mathbb Z\)-algebra of coefficients. Its residue field \(k\) at a
+maximal ideal is finite. In positive characteristic this follows from
+Zariski's lemma over the prime field. In characteristic zero the lemma
+would make \(k\) a number field, but finitely many generators lie in its
+ring of integers with only finitely many primes inverted. They cannot
+generate a field containing every \(1/p\). The rank equations have
+target coefficients zero and one, so reduction preserves the witness
+and its size. Taking powers gives \(\omega_k<9/4\).
+\mainpaper{Lemma 2.5, p.~9}
+
+\subsection{Two incompatible estimates}
+
+\paperclaim Fix a finite field \(k\) for both estimates. A tensor network
+on bits assigns a tensor
+\(f_v\colon\{0,1\}^{\deg(v)}\to k\) to each vertex. To evaluate its
+exterior tensor, fix the exterior bits and sum the product of the vertex
+entries over all internal bits. A trivalent network has at most three
+incident positions per vertex. Its size counts vertices and exterior bits.
+Volume counts vertices and all wires. These two measures are within
+constant factors for a trivalent network.
+\mainpaper{\S2--2.1, p.~7}
+
+\paperclaim Theorem 2.2 concerns the zero-one tensor \(D_w\) that tests
+whether \(2^w\) words of \(2w\) bits each are distinct. Its number of
+exterior bits is \(n_w=2w\,2^w\). The tensor \(D_w^{\otimes t}\)
+returns the product of the answers for \(t\) independent lists. A realization
+may connect wires across lists. For some field-dependent \(\sigma>0\),
+all sufficiently large \(w\), and every \(1\le t\le2^w\), its volume is
+strictly greater than \(t n_w w^\sigma\).
+\mainpaper{Theorem 2.2, p.~7}
+
+\paperclaim Theorem 2.1 says that \(\omega_k<9/4\) would compress powers of
+general trivalent networks. Let \(h=\lceil\log_2 n\rceil\). For each
+\(\eta>0\) there is \(\gamma>0\) such that, for large \(n\), a network
+of size \(m\le n^{1.05}\) and \(e\ge n\) exterior bits has a
+\(d\)-fold tensor power with size at most
+\[
+      d\bigl(m h^{-\gamma}+e h^{\eta}\bigr).
+\]
+All \(de\) exterior bits are separate and the factor \(d\) is uniformly
+\(n^{o(1)}\). \mainpaper{Theorem 2.1, p.~7}
+
+\paperclaim Batcher sorting followed by adjacent comparisons gives an
+initial network for one list of size \(O(n_w w^2)\).
+Pinning the circuit's output to one yields one internal assignment for an
+accepted input and zero for a rejected input. Fix \(n=n_w\) and
+\(0<\eta<\sigma\). After \(j\) compression steps let \(t_j\) be the
+number of lists and \(x_j=m_j/(t_jn)\) the size per exterior bit. The
+replication factor cancels in
+\[
+   x_{j+1}\le h^{-\gamma}x_j+h^\eta .
+\]
+Choose a fixed \(J>2/\gamma\) before taking \(w\) large.
+Throughout these \(J\) steps, \(t_j=n^{o(1)}\) and \(x_j\) stays
+polylogarithmic in \(n\), so the compression size hypothesis keeps holding.
+Since \(h=w+O(\log w)\), unrolling the recurrence gives
+\[
+ x_J\le h^{-J\gamma}x_0+h^\eta\sum_{r=0}^{J-1}h^{-r\gamma}
+     =O(w^\eta), \qquad x_0=O(w^2).
+\]
+Also \(\log_2 t_J=o(w)\), since \(J\) is fixed. The volume lower bound applies to that batch and
+requires growth of order at least \(w^\sigma\) per exterior bit.
+\mainpaper{Proposition 2.3, p.~8}
+
+\leansource The Lean analogue of this last comparison is
+\leansrc{OAI/LinearAlgebra/MatrixExponent/Iteration.lean}{76-L162}{incompatible},
+whose three inputs are a sorting seed, a many-list lower bound, and
+compression. The top-level composition
+\leansrc{OAI/LinearAlgebra/MatrixExponent/Obstruction.lean}{19-L30}{contact_of_network_estimates}
+supplies the same incompatibility within an alternative over prime fields.
+Its conclusion includes the square equality and rectangular rigidity.
+The call to
+\leansrc{OAI/LinearAlgebra/MatrixExponent/Rectangle.lean}{85-L96}{of_prime_fields}
+uses
+\leansrc{OAI/LinearAlgebra/MatrixExponent/Rectangle.lean}{73-L83}{prime_specialization}
+for a strict saving at a fixed rectangular shape, including the square.
+Field extension then permits working over the residue field's prime field.
+
+\interpretation The Lean bilinearization uses rank over the rational
+function field with bound \(2m\) for all \(m\) operation gates. Lemma 2.4
+uses rank over \(\overline F\) with bound \(2q\) for \(q\) nonscalar
+multiplications or divisions. The two routes need a finite rank witness
+with a strict power saving.
+\leansrc{OAI/LinearAlgebra/MatrixExponent/Bilinearize.lean}{126-L128}{bilinearize}
+\mainpaper{Lemma 2.4, pp.~8--9}
+
+\section{Spectral prices and the compression construction}
+\label{sec:geometry}
+
+\begin{figure}[H]
+\centering
+\input{figures/proof-roadmap}
+\caption{\interpretation The paper's conditional compression argument.
+The independent-list lower bound supplies the final obstruction.
+\mainpaper{\S1.4 and Figure 2, pp.~4--5}}
+\label{fig:roadmap}
+\end{figure}
+
+\subsection{How \texorpdfstring{\(9/4\)}{9/4} enters the geometry}
+
+\classical A spectral point \(\phi\) is a normalized, nonnegative tensor
+invariant, additive on direct sums, multiplicative on tensor products, and
+monotone under restriction by separate linear maps on the factors.
+Strassen's duality identifies asymptotic rank with the maximum of
+\(\phi(T)\) over the spectrum. His support functionals study tensors through
+entropy optimization over probability distributions on their supports, with
+optimization over bases in their tensor-invariant versions.
+\cite{strassen-spectrum,strassen-support}
+
+\paperclaim The proof uses joint spectral values for families of placed tensors.
+\mainpaper{\S3, pp.~10--12}
+
+\paperclaim In a placed tensor, a scaled logarithm of \(\phi\) gives a
+price. A shared \(q\)-valued label at two sites is the diagonal tensor
+\(\sum_{j=1}^q e_j\otimes e_j\). Its price is \(d\log q\), where \(d\)
+is the wire distance between the sites. Contracting two joined wires gives
+the triangle inequality. Moving a leg of dimension \(q\) between the sites
+can therefore change the price by at most \(d\log q\). The companion paper
+constructs compatible Euclidean prices and shows that a common label on
+three Euclidean sites costs half their perimeter per unit of \(\log q\).
+In a complete CAT(0) spectral extension, the geodesic convexity of prices
+and the barycenter inequality allow comparisons beyond Euclidean flats.
+\mainpaper{\S3.1--3.2, pp.~11--12}
+\geompaper{Theorem 1.1, p.~2}
+
+\paperclaim In a three-site placement, let \(P\) be the sum of the wire
+distances and \(D\) the rate of one common label seen by all three sites.
+The square tensor of side \(n\) is three independent wires of dimension
+\(n\) on the three pairs, so it has price \(P\log n\). A rank decomposition
+with \(r\) terms restricts the common label of dimension \(r\) to that tensor.
+Hence \(P\log n\le D\log r\). A Euclidean triangle gives \(P/D=2\).
+The homogeneous tripod in the paper has pairwise tip distances \(2\) at
+unit arm lengths, and the critical common-label rate is \(8/3\). This gives
+\(P/D=6/(8/3)=9/4\).
+\mainpaper{\S1.3, pp.~3--4}
+
+\paperclaim Proposition 8.1 bounds the common-label rate over an
+algebraically closed field. The triangle inequalities give
+\(d_{ij}=a_i+a_j\) with \(a_i\ge0\), for example
+\(a_1=(d_{12}+d_{13}-d_{23})/2\). Then
+\[
+ D(a_1,a_2,a_3)\ \ge\
+ D_*(a_1,a_2,a_3)
+ := a_1+a_2+a_3-(a_1^{-1}+a_2^{-1}+a_3^{-1})^{-1}.
+\]
+The reciprocal term is zero if an arm vanishes.
+\mainpaper{Proposition 8.1, p.~30}
+
+\paperclaim At scale one, \(D=1\), and the arithmetic--harmonic mean
+inequality gives \(D_*\ge (8/9)\sum_i a_i\). Then \(P=2\sum_i a_i\le9/4\).
+The joint wire values are preserved on passing to the algebraic closure,
+so maximizing over the spectrum proves the upper bound over any field.
+\mainpaper{\S11.3, p.~43}
+
+\paperclaim The earlier polynomial-multiplication route compares the
+growth of the price as the degrees increase. Degenerations separating
+blocks that share a tensor leg give lower estimates and interpolation
+gives upper estimates. The November paper attributes the
+arbitrary-characteristic separation to Lü and the all-field upper
+bound to Amanov, van den Berg, and Zuiddam.
+\mainpaper{\S1.5, p.~5}
+
+\paperclaim The lower bound needs a placement with equality \(D=D_*\).
+The valued-field construction gives sites \(x_z\) indexed by parameters
+\(z\) in a nonarchimedean disk. Translation in the parameter acts by
+price-preserving isometries. If the orbit moves, rescaling at the
+threshold of displacement produces branches that meet at depths
+determined by valuations of parameter differences. The generic
+four-tip common-label rate is at most \(3/2\) times its diameter to
+first order. \mainpaper{\S7, pp.~25--30}
+
+\paperclaim To pass from four sites to three, take a rectangular product
+with \(N\) outputs. A row of its decoder gives the linear combination
+of simple bilinear products for one output \(B_e\). Lemma 8.2 splits
+each row into \(B_e=S_e+R_e\), with at most \(N^\epsilon\) products in
+\(S_e\) and a common span of dimension at most \(N^{1-\delta}\) for the
+\(R_e\). Duplicate the output label at \(A,B\) and place the inputs at
+\(C,D'\). Within each pair the distance is \(h\) and across pairs it is
+\(L\). The price divided by \(\log N\) is
+\((D_{ABC}+D_{ABD'})/2+h/4\), from the two outer indices and the shorter
+inner-index wire. The sparse part can share the output label at all
+four sites and send a product index along the short input wire, at
+extra cost \(\epsilon h\). The correction can send a basis index
+across the long cut, at cost at most \((1-\delta)L+2h<L\) when the
+pairs are sufficiently close. Convexity bounds the four-site label rate
+by \(L+(\tfrac12+o(1))h\). Using \(D_{ABD'}\ge L+h/4\) and rescaling
+the remaining triple by \(h/2\) makes its arms \(1,1,b\), where
+\(b=2L/h-1\). This gives \(D(1,1,b)\le b+3/2+4\epsilon\) in the limit.
+The lower bound \(D_*(1,1,b)\ge b+3/2\) then yields vanishing defect
+as \(b\to\infty\) and \(\epsilon\downarrow0\).
+\mainpaper{Lemma 8.2 and \S8.2, pp.~31--33}
+
+\paperclaim Polynomial-multiplication estimates and radial comparison
+propagate the zero defect from a face in reciprocal-arm coordinates to
+the interior. Starting at an interior zero, the comparison bounds
+a sum of weighted integrals of the nonnegative defect along coordinate
+rays by zero. Continuity gives zero along each ray, and homogeneity
+extends it to every positive arm triple. At unit arms \(D=8/3\), so
+the wire comparison gives the rank threshold \(n^{9/4}\).
+A strict saving below \(9/4\) therefore excludes the moving family.
+\mainpaper{\S11.2, pp.~42--43}
+
+\subsection{From synchronization to sorting}
+
+\paperclaim A price on the old sites constrains prices at new sites.
+On tensor powers, contract all legs at each new site against a single
+functional and price the result at the old sites. The supremum per copy
+is the assisted cost. Theorem 5.1 turns bounds on all such contraction
+tests, including mixed products across families, into one simultaneous
+extension. \mainpaper{Theorem 5.1, p.~16}
+
+\paperclaim Under the strict saving, Theorem 12.1 identifies the generic
+assisted costs of \(\bigotimes_i U_i(s_i)\) at independently chosen
+generic parameters and \(\bigotimes_i U_i(s)\) at one common generic
+parameter. A valued lift allows varying a parameter on the disk.
+The exclusion of motion forces the corresponding extra sites to
+coincide. Consequently a single extension prices the family even
+when different contractions use different parameter values.
+\mainpaper{Theorem 12.1 and Corollary 12.2, pp.~44--47}
+
+\paperclaim Fermionic sphere tensors are built from marked points of a
+projective line and energy-graded exterior spaces. The marked points
+specify the coefficients, while the spectral sites specify prices.
+When marks collide, a coefficient of the local expansion factors
+through a fused leg. Its energy is determined by the order of the
+coefficient and the original energies. A level-\(E\) leg has width
+\(\log\dim V_E\sim (\pi/\sqrt{3})\sqrt E\), so the coefficient order
+controls a sum of squared widths.
+\mainpaper{\S13 and Lemma 13.2, pp.~47--49}
+
+\paperclaim Let \(H_x\) be the price at sites \(x_i\) in the complete
+spectral space \(X\) over an algebraically closed field. For the sphere
+tensor \(C(\mathbf e;z)\) with distinct marks \(z\) and penalties \(\lambda_i>0\), put
+\(w_N(e)=(\pi/\sqrt{3})\sqrt e/N\). Under the strict saving, Theorem 14.1
+gives the limit for the quadratically penalized maximum
+\[
+ \max_{\mathbf e}\left\{\frac{H_x(C(\mathbf e;z))}{N}
+                      -\sum_i\lambda_i w_N(e_i)^2\right\}
+ \ \longrightarrow\quad
+ \min_{o\in X}\sum_i\frac{d(o,x_i)^2}{4\lambda_i}.
+\]
+The error in the maximum is \(O(\log(2N)/N)\).
+The optimizing widths approach \(d(o,x_i)/(2\lambda_i)\) with error
+\(O(\sqrt{\log(2N)/N})\), where \(o\) is the weighted barycenter.
+In particular \(\lambda_i=1/(2a_i)\)
+selects widths \(a_i d(o,x_i)\) for masses \(a_i>0\). Corollary 14.3
+fixes width caps \(a_i\). The limiting maximum normalized price is
+\(\inf_o\sum_i a_i d(o,x_i)\), the cost of sending legs from one site.
+\mainpaper{Theorem 14.1 and Corollary 14.3, pp.~51--55}
+
+\paperclaim For the incidence bound, let \(t_i\) count the secant lines
+through point \(i\) in a finite affine configuration. In the real-line
+prototype take centered labels \(\sum_i v_i=0\). Each pair of points
+lies on one secant. Expanding the squares therefore gives
+\[
+ \sum_L\left(\sum_{i\in L}v_i\right)^2=\sum_i(t_i-1)v_i^2.
+\]
+In the metric version, put \(r_i=d(o,x_i)\) and let \(K_L\) be the
+maximum first-order saving per unit distance when moving the common
+origin of the legs for points on \(L\) away from \(o\). Their widths
+are \(a_i r_i\). Theorem 15.1 bounds
+\(\sum_L K_L^2\le\sum_i(t_i-1)a_i^2r_i^2\).
+To see how collision costs enter, project affine points \((u_i,v_i)\)
+to marks \(u_i s+v_i\). A pair collides at its direction parameter,
+including infinity. A price-preserving fusion at that parameter needs
+a leg of width at least \(K_L\), by the first variation of transport
+cost. Orders of a single rational function across the collision
+parameters give a joint bound on the fusion energies and hence on the
+sum of squared widths. \mainpaper{Theorem 15.1, pp.~56--58}
+
+\paperclaim The incidence inequalities bound the displacement of a
+large permutation by the cost of hops on smaller address sets. This
+lets the routing construction shorten addresses recursively at bounded
+payload overhead per reduction. The resulting wide-record bound is
+\(O(2^h w h^\zeta)\) at sufficiently large width \(w\) for any
+\(\zeta>0\). For ordinary widths, each radix pass first sorts short
+blocks, then moves packs of equal-digit records using the wide-record
+bound again. With digit length \(s=\lfloor h^{1/a}\rfloor\) for a
+suitable constant \(a>1\), one pass costs \(O(2^h h^{1+1/(2a)})\).
+The \(O(h/s)\) passes give a stable-sort cost \(O(2^h h^p)\) for
+\(p=2-1/(2a)<2\).
+\mainpaper{Theorem 16.1 and \S16.2, pp.~59--60}
+\mainpaper{\S18, pp.~71--73}
+
+\subsection{From sorting and concentration to small trivalent networks}
+
+\paperclaim For an arbitrary-arity table network write
+\(s=\sum_v(1+t_v)\), where \(t_v\) counts all incident bits at station
+\(v\), including exterior bits. A table of arity \(t_v\) has \(2^{t_v}\)
+entries. To evaluate \(2^{t_v}\) queries, sort them with the dictionary
+rows and count the multiplicity \(c_z\) of each queried address \(z\).
+The resulting product is \(\prod_z f(z)^{c_z}\). The network checks the
+sorting and counts with a unique valid transcript for each set of
+queries. If the maximum arity is \(u\), take \(2^u\) copies and divide the
+queries at each station into batches of \(2^{t_v}\). Per copy, summing
+the lookup cost across stations uses
+\[
+  \sum_v (1+t_v)^p\le (1+u)^{p-1}\sum_v(1+t_v)
+     =s(1+u)^{p-1}.
+\]
+\mainpaper{Lemma 16.2, pp.~59--60}
+
+\paperclaim Sphere identities also change the wiring. Moving insertions
+through seams and merging them collects incident bits at fewer stations.
+Energy control bounds the sum of squared arities, even when individual
+stations grow wider. For example, \(W/T\) stations of width \(T\) have
+squared-arity budget \(WT\). The concentration step leaves
+\(O(W/(DT))\) large stations with the same order of squared-arity budget.
+Cauchy--Schwarz bounds their total arity by \(O(W/\sqrt D)\).
+Smaller tables remain in a core whose wires are shortened in later
+steps. The exterior bits stay accessible.
+\mainpaper{Lemma 19.1, pp.~73--74}
+
+\paperclaim One application of Lemma 23.1 is a macro, with a number of
+internal rounds that grows with \(h=\lceil\log_2 n\rceil\).
+The input has a size allowance \(n\le m\le n^{1.1}\), arity
+at most \(h^b\) with \(0<\beta\le b\le 1/2\), short table labels, and
+\(e\le m h^{-2a}\) exterior bits. For suitably small fixed
+\(a>0\) and \(0<\delta\le1/10\), the macro gives \(d\) copies with
+size at most \(dm h^{-(1-\delta)a}\) and arity ceiling
+\(h^{b+(1+\delta)a}\). The ceiling grows by \(h^{(1+\delta)a}\).
+The actual input arity may start far below \(h^b\).
+Relative to the lookup allowance based on the input ceiling, the
+per-copy budget gains the factor
+\[
+ h^{-(1-\delta)a}\,
+ h^{(1+\delta)a(p-1)}
+ =h^{-a[(1-\delta)-(1+\delta)(p-1)]}.
+\]
+Since \(p<2\), a small enough \(\delta\) makes the bracket positive.
+\mainpaper{Lemma 23.1, pp.~86--87}
+
+\paperclaim A fixed network uses transcript checks and routing to
+represent the sum of the macro's different wirings. It verifies
+local choices, matches records, and sums their contributions.
+\mainpaper{Lemma 26.1, pp.~101--103}
+
+\paperclaim Final lookup follows a fixed number \(J\) of macros. Write
+\(s_j,e_j\) for the current table size and exterior count and feed each
+macro the budget \(M_j=\max\{s_j,\lceil e_jh^{2a}\rceil\}\). This enforces
+the exterior-bit hypothesis. If \(A=Ja\), the final arity ceiling
+is \(h^{b_*}\), where \(b_*=\beta+(1+\delta)A\).
+The initial slack \(h^\beta\) costs lookup time too, so the proof
+chooses \(\beta\) small enough that
+\((1-\delta)A-(p-1)b_*>0\). The exterior-bit allowance costs at
+most a factor \(h^{2a+(p-1)b_*+o(1)}\) per exterior bit, which can
+fit under \(h^\eta\). This produces the additive exterior-bit term
+in Theorem 2.1. The finite extension supporting the identities has
+degree \(O(\log h)\). Encoding basis indices and projecting onto the
+coefficient of one pays \(h^{o(1)}\) to descend to the original field.
+\mainpaper{Lemma 27.1 and proof of Theorem 2.1, pp.~106--107}
+
+\section{Why distinctness costs more}
+
+\paperclaim To test a tagged permutation on \(N\) records \((j_i,x_i)\)
+with \(N\) proposed outputs \(y_j\), the first distinctness test uses
+the tags and dummy words in disjoint prefix classes. It passes
+exactly when the tags are a permutation \(\pi\). Then use source
+words of the form \((j_i,0,x_i,0)\). For each destination \(j\),
+a selector chooses a reserve word \((j,1,0,0)\) with weight \(+1\)
+or the comparison word \((j,0,y_j,0)\) with weight \(-1\).
+The address prefix confines collisions to one destination, and
+the extra bit makes the reserve word distinct. Summing the choices
+gives
+\[
+  \prod_j\bigl(1-\mathbf 1_{x_{\pi^{-1}(j)}\ne y_j}\bigr)
+   =\prod_j\mathbf 1_{x_{\pi^{-1}(j)}=y_j}.
+\]
+The identity works in characteristic two as well. Two batched tests
+and linear extra wiring give the tagged permutation verifier.
+\mainpaper{\S4.1, pp.~12--13}
+
+\paperclaim A field has \emph{ports} if there exist regular graphs
+of unbounded order and a common bounded degree for which the
+following inequality holds uniformly across placements in its
+Hadamard spectral spaces. The mean squared distance between two
+independent uniform vertices is at most a fixed multiple of the
+mean squared distance across a uniform edge. Without ports,
+allowing many destinations for each payload bit forces large
+average transport distances in some spectral placement. The
+wire-price inequality bounds that transport by the total length of
+the fixed network's edges, giving a volume lower bound.
+\mainpaper{\S4.2, pp.~13--14}
+
+\paperclaim Over a finite field with ports the paper uses the descent
+construction in the Euclidean geometry companion. It uses tagged
+permutation tests as subroutines, so cheap tests would repeatedly
+reduce the size per bit of a signed universal-computation tensor.
+For the contradiction the paper invokes Theorem 12.1 of
+\emph{Circuit lower bounds for Hamiltonian cycle and the permanent}.
+The batch lower bound is cited here through the November paper.
+\mainpaper{\S4.3, pp.~14--15}
+\geompaper{Proposition 14.1, p.~71}
+\cite[Theorem 12.1, via the November paper's Ref.~43]{openai-circuit}
+
+\leansource The list lower bound used in the compression argument is
+\leansrc{OAI/LinearAlgebra/MatrixExponent/BatchDescent/Hard.lean}{26-L27}{manyList}.
+The proof first obtains tagged-permutation hardness over every finite
+field through
+\leansrc{OAI/LinearAlgebra/MatrixExponent/BatchDescent/Hard.lean}{17-L18}{hard}
+and
+\leansrc{OAI/LinearAlgebra/MatrixExponent/Processor/Resistance.lean}{60-L69}{hard_of_descent}.
+The latter invokes a finite-field resistant family and a compiled descent.
+\leansrc{OAI/LinearAlgebra/MatrixExponent/Tagged/Reduction.lean}{349-L404}{manyList_full}
+states a larger batch range and supplies the specialization used by the
+iteration.
+
+\interpretation The paper's ports split and cited batch lower bound
+belong to its route to the network estimate. The Lean proof above
+uses processor resistance and compiled descent uniformly in the
+finite field, so the correspondence is at the network lower-bound
+interface.
+\leansrc{OAI/LinearAlgebra/MatrixExponent/BatchDescent/Hard.lean}{17-L27}{hard}
+\mainpaper{\S4.2--4.3, pp.~13--15}
+
+\section{What the exact rectangular formula gives}
+\label{sec:rectangles}
+
+\paperclaim The paper's Corollary 1.3 gives
+\[
+  \max\{ab,bc,ca,(abc)^{3/4}\}
+\]
+as a lower bound for the geometric border rank and asymptotic rank of a
+rectangular product with integer side lengths \(a,b,c\). The first three
+terms are the flattening ranks. The last comes from tensoring the product
+with its two cyclic rotations to obtain the square tensor of side \(abc\).
+Taking side lengths \(n,n,\lfloor n^t\rfloor\) in cyclic order produces
+the arithmetic lower exponent \(3(2+t)/4\). It exceeds two for
+\(t>2/3\). The paper combines this with the known quadratic exponent at
+\(t=1/2\) to get \(1/2\le\alpha_F\le2/3\).
+\mainpaper{Proof of Corollary 1.3, p.~10}
+
+\leansource The stronger Lean result uses the square equality together
+with rectangular rigidity. The source's rigidity proposition is a
+dichotomy. Either every positive shape attains its benchmark, or every
+positive shape whose benchmark exceeds the largest pair sum is strictly
+below the benchmark. The square lies in that second class of shapes, and
+its square equality excludes the strict inequality alternative. At zero weight, the
+coordinate-plane lemma gives the sum of the two remaining weights.
+\leansrc{OAI/LinearAlgebra/MatrixExponent/Rectangle/Model.lean}{46-L62}{Rigidity},
+\leansrc{OAI/LinearAlgebra/MatrixExponent/Rectangle/Dual.lean}{123-L152}{all_shapes}.
+
+\interpretation To read the formula, first replace each
+weight by its nonnegative part and ordering the results \(x\ge y\ge z\).
+For \(z>0\) the exponent consists of the largest pair sum \(x+y\)
+and a correction. The correction vanishes precisely when
+\(z\le xy/(x+y)\). For \(z=0\) the Lean real division convention sets
+the correction to zero. A negative weight gives dimension one at every
+positive integer scale, just as weight zero does.
+\leansrc{OAI/LinearAlgebra/SpectralBooks/ExactExponent.lean}{50-L61}{rectangular_exponent},
+\leansrc{OAI/LinearAlgebra/SpectralBooks/RectangularCircuitModel.lean}{145-L170}{formalOmega_max_zero}.
+
+\interpretation The tripod gives a geometric way to recover the
+\((1,1,t)\) slice of the source formula. At contact, the common-label
+rate is \(D_*\). Give weight \(t\) to the wire joining two equal arms
+of length \(a\) and weight one to each wire meeting the third arm of
+length \(b\). For a fixed sum of the first two arms, making them equal
+keeps the numerator fixed and minimizes \(D_*\): it minimizes the sum
+of their reciprocals. With \(s=a/(a+b)\) we obtain
+\[
+  \frac{2(a+b)+2at}{D_*(a,a,b)}
+      =(1+st)(2-s)=2+(2t-1)s-ts^2 .
+\]
+For \(0\le t\le1/2\) this is maximized at \(s=0\), giving two.
+For \(1/2<t\le1\) the maximum is at \(s=(t-1/2)/t\), giving
+\(2+(t-1/2)^2/t\). This maximization gives the same slice as the
+Lean theorem body, which we read in source.
+\mainpaper{Proposition 8.1, p.~30}
+\leansrc{OAI/LinearAlgebra/MatrixExponent/Rectangle/Rows.lean}{236-L243}{polar},
+\leansrc{OAI/LinearAlgebra/MatrixExponent/Rectangle/Dual.lean}{188-L195}{square_output}.
+
+\interpretation On the source formula the last quadratic weight is
+\(1/2\), and the square endpoint gives \(9/4\). At \(t>1\) a pair sum
+already exceeds two. To compare the definitions of the dual exponent,
+rotate the three dimensions to put the varied leg on the inner dimension.
+Cyclic symmetry for the circuit exponent is the step used in Lean.
+For \(t\ge0\), the ceiling is at most twice the floor and at least the
+floor. For inner dimensions this means that the rounded-up product is
+computable as two rounded-down block products plus \(O(n^2)\) output
+additions. Padding gives the bound in reverse. This rounding argument
+and the pointwise argument in \S\ref{sec:statements} are the
+exposition's comparisons.
+\leansrc{OAI/LinearAlgebra/MatrixExponent/Rectangle/Bounds.lean}{89-L94}{bounds},
+\leansrc{OAI/LinearAlgebra/SpectralBooks/ExactExponent.lean}{15-L27}{dual_exponent}.
+\mainpaper{Corollary 1.3, p.~2}
+
+\begin{figure}[H]
+\centering
+\input{figures/dual-slice}
+\caption{\interpretation Exponent above two at weights \((1,1,t)\).
+Solid: the formula read in the Lean source. Dashed: the lower bound
+\(\max(0,3t/4-1/2)\) from the November paper's Corollary 1.3.
+The curves leave zero at \(1/2\) and \(2/3\), respectively.
+\leansrc{OAI/LinearAlgebra/SpectralBooks/ExactExponent.lean}{50-L61}{rectangular_exponent}.
+\mainpaper{Proof of Corollary 1.3, p.~10}}
+\label{fig:dual}
+\end{figure}
+
+\section{From paper steps to Lean declarations}
+\label{sec:map}
+
+\interpretation The paper uses strict square saving to force
+synchronization. The Lean network assembly uses \texttt{SharedPrice},
+a condition on one polynomial parameter and one new site. Under that
+condition it builds compression, which the many-list bound excludes.
+Without shared pricing, the source obtains a tripod on the common-label
+boundary. This supplies square contact at equal arms and supplies the
+spectral prices needed to attain the benchmark at active rectangular
+shapes. These rectangular prices supply the lower bound matching the benchmark.
+\leansrc{OAI/LinearAlgebra/MatrixExponent/Valued/Shared.lean}{593-L606}{contact_of_not_shared},
+\leansrc{OAI/LinearAlgebra/MatrixExponent/Rectangle/Rows.lean}{393-L408}{rigidity_of_contact}.
+\mainpaper{Theorem 12.1, p.~44}
+
+\begingroup
+\small
+\renewcommand{\arraystretch}{1.2}
+\noindent\begin{tabularx}{\linewidth}{@{}P{0.33\linewidth}Y@{}}
+\toprule
+Paper step & Lean source and role \\
+\midrule
+\paperclaim Upper bound by polynomial multiplication.
+  \mainpaper{\S1.5, p.~5}
+  & \leansource \leansrc{OAI/LinearAlgebra/MatrixExponent/UpperBound.lean}{22-L47}{upper_bound}
+    uses the discrete rectangular bound at weights \((1,1,1)\). The
+    coefficient laws include binary, degree, density and cell estimates. \\
+\paperclaim Extract a strict rank witness and specialize.
+  \mainpaper{Lemmas 2.4--2.5, pp.~8--9}
+  & \leansource \leansrc{OAI/LinearAlgebra/MatrixExponent/Bilinearize.lean}{126-L128}{bilinearize}
+    uses the rational function field and the bound \(2m\) for \(m\)
+    operation gates.
+    \leansrc{OAI/LinearAlgebra/MatrixExponent/RankCriterion.lean}{74-L78}{finite_specialization}
+    and
+    \leansrc{OAI/LinearAlgebra/MatrixExponent/Rectangle.lean}{85-L96}{of_prime_fields}
+    connect strict rank savings to finite and prime fields. \\
+\paperclaim Motion, tripod and simultaneous prices.
+  \mainpaper{Theorem 7.1, p.~25}
+  \mainpaper{Proposition 8.1, p.~30}
+  \mainpaper{Theorem 12.1, p.~44}
+  & \leansource
+    \leansrc{OAI/LinearAlgebra/MatrixExponent/Prices/Motion/Tripod.lean}{540-L547}{tripod}
+    produces a homogeneous tripod with vanishing defect at infinity.
+    \leansrc{OAI/LinearAlgebra/MatrixExponent/Prices/Motion/Tripod.lean}{549-L552}{contact}
+    applies
+    \leansrc{OAI/LinearAlgebra/MatrixExponent/Rectangle/Face/Contact.lean}{819-L827}{StarTripod.rigidity_of_limit}
+    and its square counterpart. The condition
+    \leansrc{OAI/LinearAlgebra/MatrixExponent/Prices/Sync.lean}{19-L27}{SharedPrice}
+    concerns one polynomial parameter and one new site.
+    \leansrc{OAI/LinearAlgebra/MatrixExponent/Valued/Shared.lean}{593-L606}{contact_of_not_shared}
+    gives the equality and rigidity when it fails. \\
+\paperclaim Incidence, sorting, and lookup.
+  \mainpaper{Theorem 15.1, p.~56}
+  \mainpaper{Theorem 16.1 and Lemma 16.2, pp.~59--60}
+  & \leansource
+    \leansrc{OAI/LinearAlgebra/MatrixExponent/Routing/GeometrySharp.lean}{698-L714}{models_of_shared_price}
+    gives the projective and affine comparisons.
+    \leansrc{OAI/LinearAlgebra/MatrixExponent/Routing/Dual.lean}{319-L322}{sorting_of_shared_price}
+    supplies \(1<p<2\), used by
+    \leansrc{OAI/LinearAlgebra/MatrixExponent/Lookup/Network.lean}{58-L77}{lookup_network}. \\
+\paperclaim Concentration and compression.
+  \mainpaper{Lemma 19.1, pp.~73--74}
+  \mainpaper{Lemma 23.1, pp.~86--87}
+  \mainpaper{\S27, pp.~106--107}
+  & \leansource
+    \leansrc{OAI/LinearAlgebra/MatrixExponent/Sphere/Price/Run.lean}{646-L681}{controlled}
+    supplies the sphere controller used by
+    \leansrc{OAI/LinearAlgebra/MatrixExponent/Rounds/Installation.lean}{10-L23}{Rounds.installable}.
+    \leansrc{OAI/LinearAlgebra/MatrixExponent/Shaving/Network.lean}{342-L376}{compresses_of_stages}
+    combines the resulting arity reduction with sorting. \\
+\paperclaim Independent-list lower bound and comparison.
+  \mainpaper{Theorems 2.1--2.2 and Proposition 2.3, pp.~7--8}
+  & \leansource
+    \leansrc{OAI/LinearAlgebra/MatrixExponent/BatchDescent/Hard.lean}{17-L24}{hard},
+    \leansrc{OAI/LinearAlgebra/MatrixExponent/Distinctness.lean}{51-L55}{seed}, and
+    \leansrc{OAI/LinearAlgebra/MatrixExponent/Iteration.lean}{76-L162}{incompatible}
+    close the shared-pricing branch in
+    \leansrc{OAI/LinearAlgebra/MatrixExponent/Obstruction.lean}{19-L30}{contact_of_network_estimates}. \\
+\bottomrule
+\end{tabularx}
+\endgroup
+
+\leansource The target theorems use this assembled result through
+\leansrc{OAI/LinearAlgebra/MatrixExponent/FieldFormula.lean}{8-L22}{omega_eq_and_rigidity}.
+The rectangular target applies
+\leansrc{OAI/LinearAlgebra/MatrixExponent/Integral/RingFormula.lean}{8-L15}{exponent_eq}
+in the division-free polynomial model. The dual target instead uses
+\leansrc{OAI/LinearAlgebra/MatrixExponent/Integral/UpperBound.lean}{362-L371}{agreement}
+to transfer the exponent to the rational-circuit model and then applies
+\leansrc{OAI/LinearAlgebra/MatrixExponent/Rectangle/Dual.lean}{160-L186}{dual_square}.
+
+\section{Verification status and reproduction}
+\label{sec:status}
+
+\interpretation MathDB records a claimed solution with verification
+unconfirmed. The independent review of this exposition covered the account
+of the paper and the source. Our own Lean build remains for a later version.
+\cite[Status]{mathdb}
+\cite[Repository and formalization scope]{openai-lean}
+
+\interpretation This exposition contributes the correspondence between the
+MathDB, paper, and Lean statements, the dependency table, and the worked
+slice of the rectangular formula. The reported theorem and the formalization
+are OpenAI's. \cite{openai-lean}
+\mainpaper{Theorem 1.1, p.~1}
+
+\interpretation The reference checkout is \texttt{openai/math} at
+\href{https://github.com/openai/math/commit/0a7d702ba75db81ba09de7600adeefcd637588c1}{\texttt{0a7d702ba}}, with Lean
+\texttt{v4.34.1} and Mathlib \texttt{d13f23b7}. The
+\leandoc{docs/107.md}{10-L26}{scope note} sets out the model and links the
+three statement declarations. The
+\href{\leanroot ComparatorChallenges/MatrixExponent.json}{challenge configuration}
+selects the challenge module and the solution module listed in
+\S\ref{sec:statements}. The challenge has placeholder proofs for the
+three statements. The configuration points to the separate solution
+module for their proofs.
+\leansrc{ComparatorChallenges/MatrixExponent.lean}{107-L108}{square_exponent},
+\leansrc{ComparatorChallenges/MatrixExponent.lean}{118-L119}{dual_exponent},
+\leansrc{ComparatorChallenges/MatrixExponent.lean}{123-L132}{rectangular_exponent}.
+\cite{openai-lean}
+
+\interpretation Install the prerequisites listed in the
+\leandoc{ComparatorChallenges/README.md}{1-L10}{Comparator instructions}
+and make the pinned dependencies available, with their build artifacts
+built or cached. Keep the checkout's committed dependency manifest
+when reproducing this revision. Skip the general instructions'
+\texttt{lake update} step. From the Lean project root, run the command below.
+\begin{quote}
+\begin{Verbatim}[fontsize=\small]
+lake env comparator ComparatorChallenges/MatrixExponent.json
+\end{Verbatim}
+\end{quote}
+The configuration permits \texttt{propext}, \texttt{Quot.sound}, and
+\texttt{Classical.choice}. The allowed list describes the check to
+perform. The scope is the three named exponent theorems, with the
+external kernel check disabled by \texttt{enable\_nanoda = false}.
+\leandoc{ComparatorChallenges/MatrixExponent.json}{10-L15}{Comparator configuration}.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\begin{center}
+\small Prepared with the assistance of AI.
+\end{center}
+\end{document}
