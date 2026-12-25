@@ -1,22 +1,27 @@
 # The reported 9/4 exponent for matrix multiplication
 
-An exposition of OpenAI's November 2026 preprint reporting that the exponent of matrix multiplication is 9/4 over every field, and of its Lean formalization: the history of upper and lower bounds, the MathDB, preprint and Lean statements and their arithmetic model compared, the lower bound in outline, the spectral and compression construction behind the upper bound, the exact rectangular formula, and the Lean declarations that carry each step.
+An exposition of OpenAI's November 2026 preprint reporting that the exponent of matrix multiplication is 9/4 over every field, and of its Lean formalization: the history of upper and lower bounds, the MathDB, preprint and Lean statements and their arithmetic model compared, the lower bound in outline, the spectral prices behind the upper bound and the compression construction behind the lower bound, the exact rectangular formula, and the Lean declarations that carry each step.
 
 [Read the article (PDF)](https://github.com/cadamcat/matrix-exponent-exposition/releases/latest/download/matrix-exponent-exposition-article.pdf) · [MathDB problem #346080](https://mathdb.com/p/346080)
 
 - Author: Yao Xu.
-- Version: v1.0.0.
-- Date: 14 December 2026.
+- Version: v1.2.0.
+- Date: 25 December 2026.
 
-## Status of each part
+## Status
 
-- **Preprint claim:** OpenAI's *The matrix multiplication exponent is nine fourths* (Theorem 1.1) gives ω = 9/4 over every field; the article also uses the companion preprints cited in its bibliography.
-- **Lean:** the statements `square_exponent`, `dual_exponent` and `rectangular_exponent` about the formal exponent are proved in the pinned source of [openai/math](https://github.com/openai/math/tree/0a7d702ba75db81ba09de7600adeefcd637588c1/lean). We read the statements against MathDB's formulation and the preprints, compared the formal arithmetic model with the classical one, and traced the proof bodies; we have **not yet rebuilt** the development. A later version will report our build.
-- **Not established here:** independent refereeing of the preprints.
-
-Every paragraph of the article carries one of four labels: **Classical** (established literature, cited), **Paper claim** (asserted in a cited preprint, with section and page), **Proved in the Lean source** (a declaration with a proof body in the pinned Lean source, checked by reading the source; we have not yet rebuilt it), and **Interpretation** (our explanation or comparison).
+OpenAI's *The matrix multiplication exponent is nine fourths* (Theorem 1.1) states that ω = 9/4 over every field; the article also uses the companion preprints cited in its bibliography. MathDB's record of problem 346080, last edited on 7 December 2026, lists the claim as claimed solved and unverified, and our sources give no record of independent refereeing. The pinned source of [openai/math](https://github.com/openai/math/tree/0a7d702ba75db81ba09de7600adeefcd637588c1/lean) has proofs of the statements `square_exponent`, `dual_exponent` and `rectangular_exponent` about the formal exponent. We read them against MathDB's formulation and the preprints, compared the formal arithmetic model with the classical one, and traced the proof bodies; we did not build the development.
 
 This exposition is our own work and has not been peer reviewed. Our contribution is the explanation, the comparison of the MathDB, preprint and Lean statements, and the map from the preprints' argument to the Lean declarations. The mathematics is due to the authors cited. Developed with AI assistance.
+
+## Changes in v1.2.0
+
+- The four paragraph labels are gone; each sentence names its source, and the status of the claim is stated once, in Section 8.
+- The status paragraph that interrupted the opening is now part of Section 8, dated against MathDB's record.
+- Wording that would age, and the promise of a Lean build, are removed.
+- Credits named in the preprints are added: OpenAI's October 2026 upper-bound preprint, and the earlier upper-bound, rectangular and lower-bound work that the preprints survey.
+- Short explanations taken from the preprints now open the lower-bound outline, the spectral geometry, the compression construction and the bound for testing many lists.
+- This README now says that the compression construction belongs to the lower bound.
 
 ## Sources
 
